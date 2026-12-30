@@ -1,0 +1,85 @@
+{
+  "notes": "",
+  "evaluationRubric": "READER\nTechnical founder and mechanical engineering student. Builds AI products\nsolo with coding agents. Looking for startup ideas, useful tools, and\npeople to connect with. Global focus.\n\nHIGH PRIORITY\n- AI startups: launches, funding rounds, traction, pricing, pivots, failures\n- AI for the physical world: engineering, CAD, simulation, robotics,\n  manufacturing, aerospace, space\n- Enterprise AI: agents and automation of back-office or technical work,\n  with real use cases and results\n- AI coding tools and agents: Devin, Claude Code, Cursor, new models,\n  APIs, developer workflows\n- Unmet needs: industries with slow, manual, or expensive processes\n\nMEDIUM PRIORITY\n- Founder lessons: solo building, finding a technical cofounder,\n  first paying users, YC and a16z, fundraising\n- AI in education: tutoring, study tools, how students use AI\n- Growth: X, TikTok, build in public, consumer app distribution\n- MENA startups and VC: major rounds, market entries, policy changes\n- Creative side projects and demos, especially space-themed\n\nLOW PRIORITY\n- General big tech news, unless it changes what startups can build\n- Fintech, stablecoins, payments: major stories only\n\nEXCLUDE\n- Crypto price predictions and trading signals\n- Generic \"top 10 AI tools\" lists, hype with no evidence, motivational posts\n- Rewrites of a story already shown\n- Politics and celebrity news, unless it directly affects tech or startups\n\nBOOST: primary sources, real numbers, technical detail, founder\nfirst-hand accounts, working demos, news under 48 hours old\nPENALIZE: clickbait, press-release language, no source, opinion only\n\nSCORING\nRate each item 0-100: relevance 40, usefulness 25, novelty 20,\nsource quality 15. Show items above 70. Max 3 per topic per day.\nInclude 1 in 10 items from outside these topics.\nReturn: score, topic, one-line reason it matters to me.",
+  "folders": [
+    { "id": "ai", "name": "AI" },
+    { "id": "business", "name": "Business" },
+    { "id": "reading", "name": "Reading List" }
+  ],
+  "items": [
+    {
+      "id": "newsletter-a16z", "daysAgo": 0, "source": "Newsletter", "title": "a16z Newsletters",
+      "url": "https://a16z.com/newsletters/",
+      "articlePath": "/newsletter/",
+      "isFresh": false,
+      "summary": "Andreessen Horowitz collects its newsletters in one directory. Browse perspectives on technology and startups or pick a more focused publication on topics such as fintech and infrastructure.",
+      "liked": false, "highlight": false, "folderIds": []
+    },
+    {
+      "id": "newsletter-elad-gil", "daysAgo": 0, "source": "Newsletter", "title": "Elad Gil’s Blog",
+      "url": "https://blog.eladgil.com/?utm_source=global-search",
+      "feedUrl": "https://blog.eladgil.com/feed",
+      "summary": "Entrepreneur and investor Elad Gil writes about how technology shifts create opportunities for founders. His archive pairs commentary on AI and other emerging markets with practical advice on building and scaling startups.",
+      "liked": false, "highlight": false, "folderIds": []
+    },
+    {
+      "id": "newsletter-my-first-million", "daysAgo": 0, "source": "Newsletter", "title": "My First Million Transcripts",
+      "url": "https://pod-text.com/transcripts/my-first-million",
+      "articlePath": "/transcripts/my-first-million/",
+      "summary": "Browse transcripts of Sam Parr and Shaan Puri’s conversations about business ideas and the people building them. Episodes are searchable, with timestamps and speaker labels for jumping straight to a segment.",
+      "liked": false, "highlight": false, "folderIds": []
+    },
+    {
+      "id": "agents", "daysAgo": 0, "source": "Article", "title": "Building effective agents",
+      "url": "https://www.anthropic.com/engineering/building-effective-agents",
+      "highlightNote": "Start with a fixed workflow when the steps are predictable. Give the model control over its next action only when the task needs that flexibility and the extra cost and latency are worth it.",
+      "summary": "Anthropic argues that useful agents usually start with simple, composable patterns. It distinguishes predictable workflows from agents that choose their own next steps, and explains when the extra complexity pays off.",
+      "liked": true, "highlight": true, "folderIds": ["ai"]
+    },
+    {
+      "id": "unscalable", "daysAgo": 0, "source": "Essay", "title": "Do things that don’t scale",
+      "url": "https://paulgraham.com/ds.html",
+      "summary": "Early growth often comes from personal work that could never serve a million people. Paul Graham explains why recruiting users by hand and making them unusually happy can teach founders what to build next.",
+      "liked": false, "highlight": false, "folderIds": ["business"]
+    },
+    {
+      "id": "benchmarks", "daysAgo": 0, "source": "Article", "title": "Measuring AI ability to complete long tasks",
+      "url": "https://metr.org/blog/2025-03-19-measuring-ai-ability-to-complete-long-tasks/",
+      "summary": "METR measures how long a task would take a human expert when estimating what an AI can do reliably. The authors find that this time horizon has grown rapidly on their software-focused tasks.",
+      "liked": false, "highlight": false, "folderIds": []
+    },
+    {
+      "id": "context", "daysAgo": 1, "source": "Article", "title": "Effective context engineering for AI agents",
+      "url": "https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents",
+      "highlightNote": "For long-running work, compact the conversation into a summary of decisions and open tasks rather than passing the entire history into each step.",
+      "summary": "Context is a limited resource. Anthropic describes how to give agents the right information at the right time, including how to condense context during long-running tasks.",
+      "liked": false, "highlight": true, "folderIds": ["ai"]
+    },
+    {
+      "id": "taste", "daysAgo": 1, "source": "Essay", "title": "Taste for makers",
+      "url": "https://paulgraham.com/taste.html",
+      "summary": "Paul Graham looks at what good design has in common across disciplines, from simplicity to a willingness to revise. His argument is that taste is a skill you can cultivate.",
+      "liked": true, "highlight": false, "folderIds": ["reading"]
+    },
+    {
+      "id": "platform", "daysAgo": 2, "source": "Article", "title": "Introducing Stack Overflow for Teams",
+      "url": "https://stackoverflow.blog/2018/05/03/introducing-stack-overflow-for-teams/",
+      "summary": "Stack Overflow brought its practical question-and-answer format inside companies. A searchable archive makes answers easier to reuse instead of leaving them buried in private conversations.",
+      "liked": false, "highlight": false, "folderIds": ["business"]
+    },
+    {
+      "id": "rules", "daysAgo": 2, "source": "Guide", "title": "Rules of machine learning",
+      "url": "https://developers.google.com/machine-learning/guides/rules-of-ml",
+      "highlightNote": "Put metrics and a reliable data pipeline in place before reaching for a more complex model. A simple baseline lets you measure whether added complexity actually helps.",
+      "summary": "Google’s guide recommends investing in metrics, clean pipelines and simple baselines before reaching for more elaborate models.",
+      "liked": false, "highlight": true, "folderIds": []
+    },
+    {
+      "id": "startup", "daysAgo": 3, "source": "Essay", "title": "How to get startup ideas",
+      "url": "https://paulgraham.com/startupideas.html",
+      "highlightNote": "Keep track of problems you encounter yourself and already wish somebody would fix. Your own repeated workarounds are a better starting point than brainstorming in the abstract.",
+      "summary": "Instead of trying to brainstorm a company, look for problems you encounter yourself. The best clues are often things you already wish someone would fix.",
+      "liked": false, "highlight": true, "folderIds": ["business"]
+    }
+  ]
+}
