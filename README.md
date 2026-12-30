@@ -23,7 +23,7 @@ Sample reads are ready to browse without credentials. To import live content, cr
 
 **Add newsletter** accepts pasted text, a public article URL, or an `.eml`, `.txt`, or `.html` file. If a site blocks automated reading or is behind a paywall, paste the text instead. Repeat imports open the existing card instead of creating a duplicate.
 
-**Refresh today’s reads** builds the daily digest from Hacker News, tracked publications, and high-engagement long reads on X. **Track publication** accepts a public archive or RSS/Atom feed. Archive picks without a verified recent publish date are marked **Not fresh**. Refresh is manual; repeated refreshes respect the day’s source and topic limits. Edit the evaluation rubric with `PUT /api/rubric` and a JSON body containing `evaluationRubric`.
+**Refresh today’s reads** builds the daily digest from Hacker News and tracked publications, plus high-engagement long reads on X if a Monid key is configured. With no Anthropic key, refresh ranks stories locally using recency and keywords from your rubric, uses source excerpts for summaries, and picks highlight sentences from the source text. Refresh still needs an internet connection to read those sources. If an Anthropic key is configured, Claude Haiku evaluates the stories instead. **Track publication** accepts a public archive or RSS/Atom feed. Archive picks without a verified recent publish date are marked **Not fresh**. Refresh is manual; repeated refreshes respect the day’s source and topic limits. Edit the evaluation rubric with `PUT /api/rubric` and a JSON body containing `evaluationRubric`.
 
 Use the pencil or trash icon on a folder card to rename or delete it. Deleting a folder leaves its articles in your digest and any other folders.
 

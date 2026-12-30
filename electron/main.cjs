@@ -5,7 +5,6 @@ const path = require('node:path');
 let server;
 let window;
 let compactBounds;
-let expanded = false;
 let savedBoundsTimer;
 const root = path.join(__dirname, '..');
 const appTitle = "sofia's catching up";
@@ -54,80 +53,96 @@ app.whenReady().then(async () => {
       console.warn('Could not save compact window bounds:', error.code);
     }
   }
-  window = new BrowserWindow({
-    ...compactBounds,
-    frame: false,
-    transparent: true,
-    backgroundColor: '#00000000',
-    fullscreenable: true,
-    show: false,
-    title: appTitle,
-    webPreferences: {
-      preload: path.join(__dirname, 'preload.cjs'),
-      contextIsolation: true,
-      nodeIntegration: false,
-      sandbox: true
-    }
-  });
-  window.webContents.setWindowOpenHandler(({ url }) => {
-    const target = new URL(url);
-    const isOriginal = target.origin === origin && /^\/api\/items\/[\w-]+\/original$/.test(target.pathname);
-    if (isOriginal || (target.origin !== origin && ['http:', 'https:'].includes(target.protocol))) {
+  function createWindow(options) {
+    const view = new BrowserWindow({
+      ...options,
+      show: false,
+      title: appTitle,
+      webPreferences: {
+        preload: path.join(__dirname, 'preload.cjs'),
+        contextIsolation: true,
+        nodeIntegration: false,
+        sandbox: true
+      }
+    });
+    view.webContents.setWindowOpenHandler(({ url }) => {
+      const target = new URL(url);
+      const isOriginal = target.origin === origin && /^\/api\/items\/[\w-]+\/original$/.test(target.pathname);
       if (isOriginal) {
-        const original = new BrowserWindow({ parent: window, title: appTitle, width: 680, height: 570, webPreferences: { sandbox: true } });
+        const original = new BrowserWindow({ parent: view, title: appTitle, width: 680, height: 570, webPreferences: { sandbox: true } });
         original.webContents.on('will-navigate', event => event.preventDefault());
         original.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
         void original.loadURL(url);
-      } else void shell.openExternal(url);
-    }
-    return { action: 'deny' };
-  });
-  window.webContents.on('will-navigate', event => event.preventDefault());
-  function fillWindowShape() {
-    if (process.platform !== 'linux' || !expanded) return;
-    const [width, height] = window.getContentSize();
-    window.setShape([{ x: 0, y: 0, width, height }]);
+      } else if (target.origin !== origin && ['http:', 'https:'].includes(target.protocol)) void shell.openExternal(url);
+      return { action: 'deny' };
+    });
+    view.webContents.on('will-navigate', event => event.preventDefault());
+    return view;
   }
+  window = createWindow({ ...compactBounds, frame: false, transparent: true, hasShadow: process.platform !== 'darwin',
+    backgroundColor: '#00000000', resizable: false, fullscreenable: false });
+  const reader = createWindow({ width: 1080, height: 760, minWidth: 620, minHeight: 440,
+    backgroundColor: '#fcf8f2', autoHideMenuBar: true });
+  let readerReady = false;
+  let showReader = false;
+  let quitting = false;
+  app.on('before-quit', () => { quitting = true; });
+
+  function showMode(target, previous) {
+    if (quitting || target.isDestroyed() || previous.isDestroyed()) return;
+    target.show();
+    previous.hide();
+    target.webContents.send('bloom:shown');
+  }
+  reader.once('ready-to-show', () => {
+    readerReady = true;
+    if (showReader) showMode(reader, window);
+  });
+  function collapseReader() {
+    if (!showReader) return;
+    showReader = false;
+    if (reader.isFullScreen()) {
+      reader.once('leave-full-screen', () => showMode(window, reader));
+      reader.setFullScreen(false);
+    } else showMode(window, reader);
+  }
+  reader.on('close', event => {
+    if (quitting) return;
+    event.preventDefault();
+    collapseReader();
+  });
   function rememberBounds() {
-    if (expanded || window.isFullScreen()) return;
     compactBounds = window.getBounds();
     clearTimeout(savedBoundsTimer);
     savedBoundsTimer = setTimeout(saveBounds, 180);
   }
   window.on('move', rememberBounds);
-  window.on('resize', () => { fillWindowShape(); rememberBounds(); });
+  window.on('resize', rememberBounds);
   window.on('close', saveBounds);
-  const fitDisplay = () => { if (!expanded && !window.isDestroyed()) window.setBounds(clampBounds(window.getBounds())); };
+  const fitDisplay = () => { if (!window.isDestroyed()) window.setBounds(clampBounds(window.getBounds())); };
   screen.on('display-metrics-changed', fitDisplay);
   screen.on('display-removed', fitDisplay);
   window.on('closed', () => {
     screen.removeListener('display-metrics-changed', fitDisplay);
     screen.removeListener('display-removed', fitDisplay);
   });
-  window.on('leave-full-screen', () => {
-    expanded = false;
-    window.setBounds(clampBounds(compactBounds));
-    window.webContents.send('bloom:collapse');
-  });
   ipcMain.on('bloom:expanded', (event, next) => {
-    if (event.sender !== window.webContents || typeof next !== 'boolean' || next === expanded) return;
-    if (next) {
-      compactBounds = window.getBounds();
-      saveBounds();
-      expanded = true;
-      fillWindowShape();
+    if (next === true && event.sender === window.webContents && !showReader) {
+      showReader = true;
+      if (readerReady) showMode(reader, window);
+    } else if (next === false && event.sender === reader.webContents) {
+      collapseReader();
     }
-    window.setFullScreen(next);
   });
   ipcMain.on('bloom:move', (event, dx, dy) => {
-    if (event.sender !== window.webContents || expanded ||
+    if (event.sender !== window.webContents || !window.isVisible() ||
         ![dx, dy].every(value => Number.isSafeInteger(value) && Math.abs(value) < 10000) || (!dx && !dy)) return;
     const bounds = window.getBounds();
     const next = clampBounds({ ...bounds, x: bounds.x + dx, y: bounds.y + dy });
     window.setPosition(next.x, next.y);
   });
   ipcMain.on('bloom:shape', (event, rects) => {
-    if (process.platform !== 'linux' || expanded || event.sender !== window.webContents ||
+    if (process.platform !== 'linux' || event.sender !== window.webContents ||
       !Array.isArray(rects) || rects.length > 600) return;
     const [width, height] = window.getContentSize();
     if (rects.every(rect => rect && [rect.x, rect.y, rect.width, rect.height].every(Number.isInteger) &&
@@ -136,7 +151,7 @@ app.whenReady().then(async () => {
   });
   ipcMain.on('bloom:close', event => { if (event.sender === window.webContents) app.quit(); });
   window.once('ready-to-show', () => window.show());
-  await window.loadURL(origin);
+  await Promise.all([window.loadURL(origin), reader.loadURL(`${origin}/?reader=1`)]);
 }).catch(error => {
   console.error('Could not open the reader:', error.message);
   app.exit(1);

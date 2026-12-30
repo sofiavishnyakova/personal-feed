@@ -6,6 +6,7 @@ import { Collage } from './Collage';
 import './style.css';
 
 const appTitle = "sofia's catching up";
+const nativeReader = !!window.bloom && new URLSearchParams(window.location.search).has('reader');
 
 interface Entry {
   id: string;
@@ -32,7 +33,7 @@ declare global {
   interface Window {
     bloom?: {
       setExpanded(expanded: boolean): void;
-      onCollapse(handler: () => void): () => void;
+      onShown(handler: () => void): () => void;
       setShape?: (rects: Rect[]) => void;
       moveCompactBy(x: number, y: number): void;
       close(): void;
@@ -316,7 +317,7 @@ function useNotes(initialNotes: string | undefined) {
 }
 
 function App() {
-  const [expanded, setExpanded] = useState(false);
+  const [expanded, setExpanded] = useState(nativeReader);
   const [writing, setWriting] = useState(false);
   const [state, setState] = useState<Digest | null>(null);
   const notes = useNotes(state?.notes);
@@ -346,10 +347,11 @@ function App() {
     return next;
   }
   useEffect(() => {
-    void refresh().catch(error => setLoadError(error.message));
-    return window.bloom?.onCollapse(() => {
-      focusMode.current = true;
-      setExpanded(false);
+    const load = () => { void refresh().catch(error => setLoadError(error.message)); };
+    load();
+    return window.bloom?.onShown(() => {
+      load();
+      (nativeReader ? compactButton : expandButton).current?.focus({ preventScroll: true });
     });
   }, []);
   useLayoutEffect(() => {
@@ -369,11 +371,9 @@ function App() {
     if (!dialog && element?.open) element.close();
   }, [dialog]);
   function changeMode(next: boolean) {
-    if (!window.bloom || next) {
-      focusMode.current = true;
-      setExpanded(next);
-    }
-    window.bloom?.setExpanded(next);
+    if (window.bloom) return window.bloom.setExpanded(next);
+    focusMode.current = true;
+    setExpanded(next);
   }
   function changePage(next: boolean) {
     if (next) readerScroll.current = window.scrollY;
@@ -563,5 +563,5 @@ function App() {
   </>;
 }
 
-if (window.bloom) document.documentElement.classList.add('native');
+if (window.bloom && !nativeReader) document.documentElement.classList.add('native');
 createRoot(document.getElementById('root')!).render(<App />);

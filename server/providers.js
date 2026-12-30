@@ -4,6 +4,7 @@ import ipaddr from 'ipaddr.js';
 import { simpleParser } from 'mailparser';
 import { parse } from 'parse5';
 import { Agent, fetch } from 'undici';
+import { evaluateLocally } from './local-evaluation.js';
 
 export class InputError extends Error {}
 export class ProviderError extends Error {}
@@ -191,8 +192,8 @@ export async function summarize(item, { fetcher = fetch, key = process.env.ANTHR
   return summary;
 }
 
-export async function evaluateArticle(item, { rubric = defaultEvaluationRubric, seen = [], fetcher = fetch, key = process.env.ANTHROPIC_API_KEY } = {}) {
-  if (!key) throw new ProviderError('Set ANTHROPIC_API_KEY to evaluate the daily digest.');
+export async function evaluateArticle(item, { rubric = defaultEvaluationRubric, seen = [], fetcher = fetch, key = process.env.ANTHROPIC_API_KEY, now = Date.now() } = {}) {
+  if (!key?.trim()) return evaluateLocally(item, { rubric, now });
   const result = await providerJson(fetcher, 'Claude Haiku', 'https://api.anthropic.com/v1/messages', {
     method: 'POST',
     headers: { 'content-type': 'application/json', 'x-api-key': key, 'anthropic-version': '2023-06-01' },
@@ -240,11 +241,19 @@ export async function fetchTechNews({ fetcher = fetch, article = fetchArticle } 
   return read.flatMap(result => result.value ? [result.value] : []);
 }
 
+function feedText(value) {
+  const decoded = textOf(parse(value.trim().replace(/^<!\[CDATA\[|\]\]>$/g, '')));
+  return /<\/?[a-z][^>]*>/i.test(decoded) ? textOf(parse(decoded)) : decoded;
+}
+
 function feedLinks(xml) {
   return [...xml.matchAll(/<(?:item|entry)\b[^>]*>([\s\S]*?)<\/(?:item|entry)>/gi)].flatMap(([, item]) => {
     const link = /<link\s*>([\s\S]*?)<\/link>/i.exec(item)?.[1] || /<link\b[^>]*\bhref=["']([^"']+)["']/i.exec(item)?.[1];
     const date = /<(?:pubDate|published|updated)>([^<]+)</i.exec(item)?.[1];
-    return link ? [{ url: link.trim().replace(/^<!\[CDATA\[|\]\]>$/g, '').replaceAll('&amp;', '&'), date }] : [];
+    const title = /<title\b[^>]*>([\s\S]*?)<\/title>/i.exec(item)?.[1];
+    const description = /<(description|summary)\b[^>]*>([\s\S]*?)<\/\1>/i.exec(item)?.[2];
+    return link ? [{ url: link.trim().replace(/^<!\[CDATA\[|\]\]>$/g, '').replaceAll('&amp;', '&'), date,
+      title: title && feedText(title), excerpt: description && feedText(description).slice(0, 2000) }] : [];
   });
 }
 
@@ -270,16 +279,18 @@ export async function fetchPublication(publication, { article = fetchArticle, no
         (publication.articlePath && !url.pathname.startsWith(publication.articlePath)) ||
         (!publication.articlePath && !candidate.date && !publication.feedUrl && url.pathname.split('/').filter(Boolean).length < 2) ||
         seen.has(url.href) || seen.has(url.href.replace(/\/$/, ''))) continue;
-    if (!urls.has(url.href)) urls.set(url.href, candidate.date);
+    if (!urls.has(url.href)) urls.set(url.href, candidate);
     if (urls.size >= 8) break;
   }
-  const articles = await Promise.allSettled([...urls].map(async ([url, date]) => {
-    const content = await article(url);
-    if (!content.title || content.text?.trim().length < 100 || !content.text) return null;
-    const time = Date.parse(content.publishedAt) || Date.parse(date);
+  const articles = await Promise.allSettled([...urls].map(async ([url, { date, title, excerpt }]) => {
+    const content = await article(url).catch(() => null);
+    const articleTitle = content?.title || title;
+    const text = content?.text?.trim().length >= 100 ? content.text : excerpt;
+    if (!articleTitle || !text) return null;
+    const time = Date.parse(content?.publishedAt) || Date.parse(date);
     if (!date && !Number.isFinite(time) && !publication.articlePath) return null;
-    return { source: 'Newsletter', sourceType: 'newsletter', publicationId: publication.id, url, title: content.title,
-      text: content.text, publishedAt: Number.isFinite(time) ? new Date(time).toISOString() : undefined,
+    return { source: 'Newsletter', sourceType: 'newsletter', publicationId: publication.id, url, title: articleTitle,
+      text, excerpt, publishedAt: Number.isFinite(time) ? new Date(time).toISOString() : undefined,
       isFresh: Number.isFinite(time) && time <= now && now - time <= 48 * 3600000 };
   }));
   const readable = articles.flatMap(result => result.value ? [result.value] : [])

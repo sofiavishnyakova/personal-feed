@@ -184,6 +184,56 @@ test('tech and newsletter readers discover real candidates and identify archive 
   assert.deepEqual(contenders.map(item => [item.url, item.isFresh]), [['https://newsletter.test/current', true], ['https://newsletter.test/past', false]]);
 });
 
+test('refresh without provider keys ranks by the saved rubric and recency and uses source excerpts', async t => {
+  for (const name of ['ANTHROPIC_API_KEY', 'MONID_API_KEY']) {
+    const original = process.env[name];
+    delete process.env[name];
+    t.after(() => { if (original !== undefined) process.env[name] = original; });
+  }
+  const now = Date.now();
+  const title = 'Robotics simulation in manufacturing';
+  const summary = 'Robotics simulation helped a manufacturing team test its new process.';
+  const highlight = 'The team measured a 35% reduction in manufacturing setup time.';
+  const publishedAt = new Date(now - 3600000).toISOString();
+  const api = await fixture(t, {
+    techNews: async () => [],
+    publicationPosts: async source => source.id === 'newsletter-a16z' ? fetchPublication({
+      ...source, url: 'https://example.test/', feedUrl: 'https://example.test/feed', articlePath: '/posts/'
+    }, { now, article: async (_url, options) => {
+      if (!options?.feed) throw new ProviderError('Article unavailable.');
+      return `<rss><channel><item><title>${title}</title><link>https://example.test/posts/robots</link><pubDate>${publishedAt}</pubDate><description><![CDATA[<p>${summary} ${highlight}</p>]]></description></item></channel></rss>`;
+    } }) : []
+  });
+  const rubric = 'HIGH PRIORITY\n- Industrial robotics: robotics, simulation, manufacturing\n\nEXCLUDE\n- Crypto price predictions and trading signals';
+  assert.equal((await api('rubric', 'PUT', { evaluationRubric: rubric })).status, 200);
+  const response = await api('digest/refresh', 'POST', {});
+  assert.equal(response.status, 200);
+  const { items, warnings } = await response.json();
+  assert.deepEqual(warnings, []);
+  assert.equal(items.length, 1);
+  assert.equal(items[0].title, title);
+  assert.equal(items[0].topic, 'Industrial robotics');
+  assert.equal(items[0].summary, `${summary} ${highlight}`);
+  assert.equal(items[0].highlightNote, highlight);
+  assert.equal(items[0].isFresh, true);
+  assert.deepEqual(await (await api('digest/refresh', 'POST', {})).json(), { items: [], warnings: [] });
+
+  const options = { rubric, now, key: '', fetcher: () => assert.fail('Local ranking must not fetch') };
+  const story = { title, text: `${summary} ${highlight}`, publishedAt };
+  const recent = await evaluateArticle(story, options);
+  const older = await evaluateArticle({ ...story, publishedAt: new Date(now - 120 * 3600000).toISOString() }, options);
+  assert.ok(recent.score > older.score);
+  assert.equal((await evaluateArticle({ ...story, title: 'Crypto price predictions and trading signals' }, options)).excluded, true);
+});
+
+test('refresh without keys reports source failures rather than requesting a provider key', async t => {
+  const unavailable = async () => { throw new ProviderError('Source offline.'); };
+  const api = await fixture(t, { techNews: unavailable, publicationPosts: unavailable, xLongReads: null });
+  const response = await api('digest/refresh', 'POST', {});
+  assert.equal(response.status, 502);
+  assert.match((await response.json()).error, /^Tech news: Source offline\./);
+});
+
 test('Monid digest keeps long, high-engagement X reads and Haiku validates and sums scoring dimensions', async () => {
   const text = 'A long breakdown of an engineering workflow and its measured results. '.repeat(8);
   const posts = await pullXLongReads({ key: 'mock-key', fetcher: async (_url, init) => {

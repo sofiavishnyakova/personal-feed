@@ -80,14 +80,15 @@ function selectDigest(items, candidates, day) {
     if (item.outsideTopic) outside++;
     const highlight = !item.outsideTopic && highlightSlots > 0;
     if (highlight) highlightSlots--;
-    const { excluded: _excluded, engagement: _engagement, ...article } = item;
+    const { excluded: _excluded, engagement: _engagement, excerpt: _excerpt, ...article } = item;
     additions.push({ ...article, id: randomUUID(), day, liked: false, highlight, digestHighlight: highlight, folderIds: [] });
   }
   return additions;
 }
 
 export function createApp({ storePath, summaries = summarize, pull = pullPosts, read = readNewsletter, previewOrigin,
-  techNews = fetchTechNews, publicationPosts = fetchPublication, xLongReads = pullXLongReads, evaluate = evaluateArticle }) {
+  techNews = fetchTechNews, publicationPosts = fetchPublication, xLongReads = process.env.MONID_API_KEY?.trim() ? pullXLongReads : undefined,
+  evaluate = evaluateArticle }) {
   const app = express();
   const seed = JSON.parse(readFileSync(seedPath, 'utf8'));
   const configuredNewsletters = seed.items.filter(item => item.source === 'Newsletter');
@@ -283,7 +284,7 @@ export function createApp({ storePath, summaries = summarize, pull = pullPosts, 
       const sources = [
         ['Tech news', () => today.filter(item => item.sourceType === 'tech_news').length >= 2 ? [] : techNews()],
         ...publications(before).filter(source => !usedPublications.has(source.id)).map(source => [source.title, () => publicationPosts(source, { seen })]),
-        ['X', xLongReads]
+        ...(xLongReads ? [['X', xLongReads]] : [])
       ];
       const gathered = await Promise.allSettled(sources.map(async ([, get]) => get()));
       const warnings = gathered.flatMap((result, index) => result.status === 'rejected'
@@ -310,7 +311,7 @@ export function createApp({ storePath, summaries = summarize, pull = pullPosts, 
           else if (!result.value.excluded && (result.value.score > 70 || result.value.outsideTopic)) ranked.push(result.value);
         }
       }
-      if (drafts.length && failures === drafts.length) throw new ProviderError('Could not evaluate the digest. Check the Claude Haiku configuration and try again.');
+      if (drafts.length && failures === drafts.length) throw new ProviderError('Could not evaluate the digest. Please try again.');
       if (failures) warnings.push(`Could not evaluate ${failures} candidate article(s).`);
       const next = state();
       const additions = selectDigest(next.items, ranked, day);
